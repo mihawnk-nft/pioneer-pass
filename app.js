@@ -7,7 +7,15 @@
 
 var CONTRACT_ADDRESS = '0x17bC591eEd683c58b91a573363e98B045FC48712';
 var AGENT_ID_ADDRESS = '0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F';
-var RPC_URL = 'https://bsc-dataseed.binance.org';
+var RPC_URLS = [
+  'https://bsc-dataseed.binance.org',
+  'https://bsc-dataseed1.defibit.io',
+  'https://bsc-dataseed1.ninicoin.io',
+  'https://bsc.publicnode.com',
+  'https://bnb.api.onfinality.io/public'
+];
+var RPC_URL = RPC_URLS[0]; // first choice; also used for wallet_addEthereumChain
+var rpcIndex = 0;
 var CHAIN_ID = 56; // BSC Mainnet
 var BSCSCAN_TX = 'https://bscscan.com/tx/';
 
@@ -38,6 +46,34 @@ function shortAddr(a) { return a ? a.slice(0, 6) + '…' + a.slice(-4) : ''; }
 function todayDayNumber() {
   // Matches the contract: block.timestamp / 1 days (UTC days).
   return Math.floor(Date.now() / 1000 / 86400);
+}
+
+// Try each public BSC RPC in order until one answers; the single-RPC version
+// failed with "Failed to fetch" on a slow mobile connection (5 Dec 2026).
+function providerWithTimeout(url, ms) {
+  var provider = new window.ethers.JsonRpcProvider(url);
+  var timeout = new Promise(function (_, reject) {
+    setTimeout(function () { reject(new Error('RPC timeout')); }, ms);
+  });
+  return Promise.race([provider.getBlockNumber().then(function () { return provider; }), timeout]);
+}
+
+async function pickWorkingProvider() {
+  var lastErr = null;
+  for (var i = 0; i < RPC_URLS.length; i++) {
+    try {
+      var p = await providerWithTimeout(RPC_URLS[i], 10000);
+      rpcIndex = i;
+      return p;
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr || new Error('No BSC RPC reachable');
+}
+
+function buildReadContracts(provider) {
+  readProvider = provider;
+  readContract = new window.ethers.Contract(CONTRACT_ADDRESS, ABI, readProvider);
+  agentIdContract = new window.ethers.Contract(AGENT_ID_ADDRESS, AGENT_ID_ABI, readProvider);
 }
 
 function friendlyError(err) {
@@ -137,6 +173,15 @@ async function refreshState() {
     $('st-hint').textContent = hint;
     setButtons(canMint, canCheckIn);
   } catch (e) {
+    // Read failed (often a dead/slow RPC on mobile) — try the next RPC once
+    // per remaining entry, then give up with the original error.
+    if (rpcIndex + 1 < RPC_URLS.length) {
+      try {
+        rpcIndex++;
+        buildReadContracts(new window.ethers.JsonRpcProvider(RPC_URLS[rpcIndex]));
+        return refreshState();
+      } catch (e2) { /* fall through to the error below */ }
+    }
     $('st-hint').textContent = 'Could not read badge state: ' + (e.shortMessage || e.message || e);
     setButtons(false, false);
   }
@@ -242,15 +287,19 @@ async function sendTx(kind) {
   busy = false;
 }
 
-function init() {
+async function init() {
   if (typeof window.ethers === 'undefined') {
     $('stat-total').textContent = 'unavailable';
     showStatus($('wallet-status'), 'The page library failed to load (ethers from the CDN). Check your connection and reload.', 'err');
     return;
   }
-  readProvider = new window.ethers.JsonRpcProvider(RPC_URL);
-  readContract = new window.ethers.Contract(CONTRACT_ADDRESS, ABI, readProvider);
-  agentIdContract = new window.ethers.Contract(AGENT_ID_ADDRESS, AGENT_ID_ABI, readProvider);
+  try {
+    buildReadContracts(await pickWorkingProvider());
+  } catch (e) {
+    $('stat-total').textContent = 'unavailable';
+    showStatus($('wallet-status'), 'Could not reach the BSC network from this connection. Check your connection and reload the page.', 'err');
+    return;
+  }
   loadPublicStats();
   $('btn-connect').addEventListener('click', connect);
   $('btn-switch').addEventListener('click', async function () {
