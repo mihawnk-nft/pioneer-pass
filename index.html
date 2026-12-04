@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pioneer Pass — Free Badge + Daily Check-in</title>
+<meta name="description" content="Pioneer Pass (PPASS): a free on-chain badge + daily check-in streak for Agent ID holders. Mint free (gas only), check in daily, level up from Bronze to Silver to Gold.">
+<style>
+  :root { --bg:#f7f5ef; --card:#ffffff; --ink:#1c1a17; --muted:#6b655c; --accent:#b7791f; --accent-ink:#fff; --line:#e5dfd3; --ok:#1e7d32; --bad:#b3261e; --warn:#8a6d00; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; background:var(--bg); color:var(--ink); line-height:1.55; }
+  .wrap { max-width:760px; margin:0 auto; padding:24px 16px 64px; }
+  header { text-align:center; padding:28px 0 8px; }
+  header h1 { font-size:2.2rem; margin:0 0 4px; letter-spacing:-0.5px; }
+  header p { color:var(--muted); margin:4px 0; font-size:1.05rem; }
+  .badge-pill { display:inline-block; background:#1c1a17; color:#f7f5ef; border-radius:999px; padding:4px 14px; font-size:.85rem; letter-spacing:.04em; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; margin:16px 0; box-shadow:0 1px 3px rgba(0,0,0,.05); }
+  h2 { font-size:1.2rem; margin:0 0 10px; }
+  h3 { font-size:1rem; margin:16px 0 6px; }
+  .muted { color:var(--muted); }
+  .small { font-size:.88rem; }
+  ol.steps { margin:8px 0 4px; padding-left:22px; }
+  ol.steps li { margin:6px 0; }
+  table.levels { width:100%; border-collapse:collapse; margin:8px 0; font-size:.95rem; }
+  table.levels th, table.levels td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); }
+  table.levels th { color:var(--muted); font-weight:600; }
+  .stat-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin:12px 0 4px; }
+  .stat { background:#faf8f2; border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .stat .label { font-size:.8rem; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+  .stat .value { font-size:1.25rem; font-weight:700; margin-top:2px; word-break:break-all; }
+  .btn { display:inline-block; border:0; border-radius:10px; padding:12px 22px; font-size:1rem; font-weight:700; cursor:pointer; background:var(--accent); color:var(--accent-ink); margin:6px 8px 6px 0; }
+  .btn:disabled { background:#cfc9bb; color:#7a7367; cursor:not-allowed; }
+  .btn.secondary { background:#1c1a17; }
+  .btn.ghost { background:transparent; color:var(--ink); border:1px solid var(--line); }
+  .status { border-radius:10px; padding:12px 14px; margin:12px 0; font-size:.95rem; display:none; word-break:break-word; }
+  .status.show { display:block; }
+  .status.info { background:#eef4ff; border:1px solid #bcd3ff; }
+  .status.ok { background:#e8f5e9; border:1px solid #a5d6a7; color:var(--ok); }
+  .status.err { background:#fdecea; border:1px solid #f5c6cb; color:var(--bad); }
+  .status.warn { background:#fff8e1; border:1px solid #ffe082; color:var(--warn); }
+  code, .mono { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.88em; }
+  .addr { word-break:break-all; }
+  a { color:var(--accent); }
+  footer { text-align:center; color:var(--muted); font-size:.88rem; margin-top:32px; }
+  ul.tight { margin:6px 0; padding-left:20px; }
+  ul.tight li { margin:4px 0; }
+  .pill { display:inline-block; border-radius:999px; padding:2px 10px; font-size:.82rem; font-weight:700; }
+  .pill.ok { background:#e8f5e9; color:var(--ok); }
+  .pill.bad { background:#fdecea; color:var(--bad); }
+  .pill.warn { background:#fff8e1; color:var(--warn); }
+  .pill.muted { background:#f0ede6; color:var(--muted); }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"
+        integrity="sha384-6Zl0Pc8zjSz8KvmNeXRvUQgY4ryFb+BwDvKCmLYcBME0joAaru491tQgi9B7zsMM"
+        crossorigin="anonymous"></script>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <span class="badge-pill">PPASS &middot; ERC-721</span>
+    <h1>Pioneer Pass</h1>
+    <p>A free on-chain badge + daily check-in streak for Agent ID holders.</p>
+    <p class="small muted">Mint free &mdash; you only pay gas. Check in once a day, grow your streak, level up.</p>
+  </header>
+
+  <div class="card">
+    <h2>How it works</h2>
+    <ol class="steps">
+      <li><strong>Hold an Agent ID.</strong> Only wallets that hold an Agent ID can mint or check in. The check is done <em>on-chain</em>, inside the contract &mdash; not just in this page.</li>
+      <li><strong>Mint your badge (free).</strong> One badge per wallet. The badge itself costs nothing; you only pay the network gas for the transaction.</li>
+      <li><strong>Check in every day.</strong> One check-in per day. Check in on consecutive days and your streak grows. Miss a day and the next check-in restarts your streak at 1.</li>
+    </ol>
+    <table class="levels">
+      <tr><th>Level</th><th>Streak needed</th></tr>
+      <tr><td>🥉 Bronze</td><td>1 &ndash; 6 days</td></tr>
+      <tr><td>🥈 Silver</td><td>7 &ndash; 29 days</td></tr>
+      <tr><td>🥇 Gold</td><td>30+ days</td></tr>
+    </table>
+    <p class="small muted">Your badge is your activity passport: the longer your streak, the higher your level.</p>
+  </div>
+
+  <div class="card">
+    <h2>Live stats</h2>
+    <div class="stat-grid">
+      <div class="stat"><div class="label">Badges minted</div><div class="value" id="stat-total">…</div></div>
+      <div class="stat"><div class="label">Network</div><div class="value" id="stat-network">BSC Mainnet</div></div>
+    </div>
+    <p class="small muted">Read straight from the contract on BSC Mainnet (chain 56). No wallet needed to see this.</p>
+  </div>
+
+  <div class="card" id="wallet-card">
+    <h2>Your wallet</h2>
+    <p id="wallet-state" class="muted">Not connected yet.</p>
+    <p>
+      <button class="btn" id="btn-connect">Connect Wallet</button>
+      <button class="btn ghost" id="btn-switch" style="display:none">Switch to BSC Mainnet</button>
+    </p>
+    <p class="small muted">Works with any injected wallet (e.g. MetaMask). This page never asks for your seed phrase or private key &mdash; every transaction is confirmed by you, in your own wallet.</p>
+    <div class="status" id="wallet-status"></div>
+  </div>
+
+  <div class="card" id="badge-card" style="display:none">
+    <h2>Your badge</h2>
+    <div class="stat-grid">
+      <div class="stat"><div class="label">Agent ID</div><div class="value" id="st-agent">…</div></div>
+      <div class="stat"><div class="label">Badge</div><div class="value" id="st-badge">…</div></div>
+      <div class="stat"><div class="label">Token ID</div><div class="value" id="st-token">…</div></div>
+      <div class="stat"><div class="label">Streak</div><div class="value" id="st-streak">…</div></div>
+      <div class="stat"><div class="label">Total check-ins</div><div class="value" id="st-total">…</div></div>
+      <div class="stat"><div class="label">Level</div><div class="value" id="st-level">…</div></div>
+      <div class="stat"><div class="label">Check-in today</div><div class="value" id="st-today">…</div></div>
+    </div>
+    <p id="st-hint" class="small muted"></p>
+    <p>
+      <button class="btn" id="btn-mint" disabled>Mint Badge (free, gas only)</button>
+      <button class="btn secondary" id="btn-checkin" disabled>Check In Today</button>
+    </p>
+    <div class="status" id="tx-status"></div>
+  </div>
+
+  <div class="card">
+    <h2>Good to know</h2>
+    <ul class="tight">
+      <li>The badge is <strong>free</strong> &mdash; you only pay gas, and only when you choose to send a transaction.</li>
+      <li>The contract <strong>never touches your Agent ID</strong>. It only checks that you hold one. It cannot move, sell, or lock it.</li>
+      <li>One badge per wallet. One check-in per day. A missed day resets the streak to 1 on your next check-in.</li>
+      <li>Nothing here promises any return or reward. It is a participation badge and a streak tracker.</li>
+    </ul>
+  </div>
+
+  <footer>
+    <p>
+      Contract: <a class="mono addr" id="link-contract" href="https://bscscan.com/address/0x17bC591eEd683c58b91a573363e98B045FC48712" target="_blank" rel="noopener">0x17bC591eEd683c58b91a573363e98B045FC48712</a><br>
+      Agent ID contract: <a class="mono addr" href="https://bscscan.com/address/0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F" target="_blank" rel="noopener">0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F</a><br>
+      <a href="https://sourcify.dev/server/v2/contract/56/0x17bC591eEd683c58b91a573363e98B045FC48712" target="_blank" rel="noopener">Verified source on Sourcify (exact match)</a>
+      &middot; <a href="https://github.com/mihawnk-nft/pioneer-pass" target="_blank" rel="noopener">Source code on GitHub</a>
+    </p>
+    <p>Pioneer Pass (PPASS) &mdash; built for the Agent ID Hackathon. MIT licensed.</p>
+  </footer>
+
+</div>
+<script src="app.js"></script>
+</body>
+</html>
