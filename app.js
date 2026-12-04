@@ -226,6 +226,39 @@ async function switchToBsc() {
   }
 }
 
+async function switchWallet() {
+  if (!window.ethereum) {
+    showStatus($('wallet-status'), 'No wallet found in this browser. On a phone, open this page inside your wallet app\u2019s browser (e.g. MetaMask app or the Binance app dApp browser).', 'err');
+    return;
+  }
+  try {
+    await window.ethereum.request({
+      method: 'wallet_requestPermissions',
+      params: [{ eth_accounts: {} }]
+    });
+    var accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+    if (!accounts || !accounts.length) {
+      showStatus($('wallet-status'), 'No account selected.', 'warn');
+      return;
+    }
+    account = accounts[0];
+    walletProvider = new window.ethers.BrowserProvider(window.ethereum);
+    $('wallet-state').innerHTML = 'Connected: <span class="mono">' + account + '</span>';
+    $('badge-card').style.display = '';
+    hideStatus($('wallet-status'));
+    if (await ensureBsc()) { $('btn-switch').style.display = 'none'; }
+    await refreshState();
+  } catch (e) {
+    if (e && (e.code === 4001 || e.code === 'ACTION_REJECTED')) {
+      showStatus($('wallet-status'), 'Wallet switch cancelled \u2014 still connected to the previous wallet.', 'warn');
+      return;
+    }
+    // Some wallets (notably in-app browsers) do not support the permissions
+    // prompt. Fall back to switching inside the wallet app itself.
+    showStatus($('wallet-status'), 'This wallet did not show an account picker. Switch to the wallet that holds your Agent ID inside your wallet app first, then reload this page.', 'warn');
+  }
+}
+
 async function connect() {
   hideStatus($('wallet-status'));
   if (typeof window.ethers === 'undefined') {
@@ -233,7 +266,7 @@ async function connect() {
     return;
   }
   if (!window.ethereum) {
-    showStatus($('wallet-status'), 'No wallet found. Install a wallet extension (e.g. MetaMask) and reload this page.', 'err');
+    showStatus($('wallet-status'), 'No wallet found in this browser. On a phone, open this page inside your wallet app\u2019s browser (e.g. MetaMask app or the Binance app dApp browser). On a computer, install the MetaMask extension and reload this page.', 'err');
     return;
   }
   try {
@@ -302,6 +335,7 @@ async function init() {
   }
   loadPublicStats();
   $('btn-connect').addEventListener('click', connect);
+  $('btn-switch-wallet').addEventListener('click', switchWallet);
   $('btn-switch').addEventListener('click', async function () {
     if (await switchToBsc()) { $('btn-switch').style.display = 'none'; hideStatus($('wallet-status')); await refreshState(); }
   });
